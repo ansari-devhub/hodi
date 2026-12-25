@@ -1,0 +1,15 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "hodi-agent"
+version = "0.1.0"
+description = "Hodi Windows LAN scanning agent"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "httpx>=0.28,<1.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/hodi_agent"]

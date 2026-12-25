@@ -1,0 +1,1 @@
+"""Hodi Django project package."""

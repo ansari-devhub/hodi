@@ -1,0 +1,20 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "hodi-server"
+version = "0.1.0"
+description = "Hodi Django API, dashboard, and Celery tasks"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "celery>=5.4,<6.0",
+    "django>=5.2,<6.0",
+    "django-environ>=0.12,<1.0",
+    "djangorestframework>=3.15,<4.0",
+    "psycopg[binary]>=3.2,<4.0",
+    "redis>=5.2,<6.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["hodi"]
