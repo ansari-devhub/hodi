@@ -1,37 +1,28 @@
-"""Environment-driven configuration loader with fail-fast validation."""
+"""Environment-driven configuration loader using python-decouple and dj-database-url."""
 
-from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
-import environ
+import dj_database_url
+from decouple import Config, Csv, RepositoryEmpty, RepositoryEnv, UndefinedValueError
 from django.core.exceptions import ImproperlyConfigured
 
-_TRUE_VALUES = {"1", "true", "yes", "on"}
-_FALSE_VALUES = {"0", "false", "no", "off", ""}
+
+def build_decouple_config(env_file: Path | None = None) -> Config:
+    """Create a decouple Config backed by .env when present (OS env always wins)."""
+    if env_file is not None and env_file.is_file():
+        return Config(RepositoryEnv(str(env_file)))
+    return Config(RepositoryEmpty())
 
 
-def _parse_bool(raw: str | None, *, name: str, default: bool = False) -> bool:
-    if raw is None:
-        return default
-    normalized = raw.strip().lower()
-    if normalized in _TRUE_VALUES:
-        return True
-    if normalized in _FALSE_VALUES:
-        return False
-    raise ImproperlyConfigured(f"{name} must be a boolean value, got {raw!r}.")
+def load_runtime_config(config: Config) -> dict[str, Any]:
+    """Validate environment variables via python-decouple and return Django settings."""
+    try:
+        debug = config("DJANGO_DEBUG", default=False, cast=bool)
+    except ValueError as exc:
+        raise ImproperlyConfigured(f"DJANGO_DEBUG must be a boolean value: {exc}") from exc
 
-
-def _parse_csv(raw: str | None) -> list[str]:
-    if not raw:
-        return []
-    return [item.strip() for item in raw.split(",") if item.strip()]
-
-
-def load_runtime_config(env: Mapping[str, str]) -> dict[str, Any]:
-    """Validate environment variables and return runtime Django settings."""
-    debug = _parse_bool(env.get("DJANGO_DEBUG"), name="DJANGO_DEBUG", default=False)
-
-    secret_key = (env.get("DJANGO_SECRET_KEY") or "").strip()
+    secret_key = config("DJANGO_SECRET_KEY", default="").strip()
     if not secret_key:
         raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set and non-empty.")
     if not debug and len(secret_key) < 32:
@@ -39,7 +30,11 @@ def load_runtime_config(env: Mapping[str, str]) -> dict[str, Any]:
             "DJANGO_SECRET_KEY must be at least 32 characters when DJANGO_DEBUG is false."
         )
 
-    allowed_hosts = _parse_csv(env.get("DJANGO_ALLOWED_HOSTS"))
+    allowed_hosts = [
+        host
+        for host in config("DJANGO_ALLOWED_HOSTS", default="", cast=Csv())
+        if host
+    ]
     if not debug:
         if not allowed_hosts:
             raise ImproperlyConfigured(
@@ -52,17 +47,26 @@ def load_runtime_config(env: Mapping[str, str]) -> dict[str, Any]:
     elif not allowed_hosts:
         allowed_hosts = ["localhost", "127.0.0.1"]
 
-    database_url = (env.get("DATABASE_URL") or "").strip()
+    try:
+        database_url = config("DATABASE_URL").strip()
+    except UndefinedValueError as exc:
+        raise ImproperlyConfigured("DATABASE_URL must be set.") from exc
     if not database_url:
         raise ImproperlyConfigured("DATABASE_URL must be set.")
-    db_config = environ.Env.db_url_config(database_url)
-    if not debug and "postgresql" not in db_config.get("ENGINE", ""):
+
+    try:
+        db_config = dj_database_url.parse(database_url)
+    except Exception as exc:
+        raise ImproperlyConfigured(f"DATABASE_URL is invalid: {exc}") from exc
+    if not db_config or not db_config.get("ENGINE"):
+        raise ImproperlyConfigured("DATABASE_URL must be a valid database URL.")
+    if not debug and "postgresql" not in db_config["ENGINE"]:
         raise ImproperlyConfigured(
             "PostgreSQL is required for DATABASE_URL when DJANGO_DEBUG is false."
         )
 
     celery_broker_url = (
-        env.get("CELERY_BROKER_URL") or env.get("REDIS_URL") or ""
+        config("CELERY_BROKER_URL", default="") or config("REDIS_URL", default="")
     ).strip()
     if not celery_broker_url:
         if debug:

@@ -1,22 +1,16 @@
 """Django settings for Hodi."""
 
-import os
 from pathlib import Path
 
-import environ
-
-from hodi.config import load_runtime_config
+from hodi.config import build_decouple_config, load_runtime_config
 
 # server/hodi/settings.py -> BASE_DIR is server/, REPO_ROOT is hodi/
 BASE_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = BASE_DIR.parent
 
-# Load .env from repo root if present; real OS environment variables take precedence.
-_env_file = REPO_ROOT / ".env"
-if _env_file.is_file():
-    environ.Env.read_env(_env_file, overwrite=False)
-
-_runtime = load_runtime_config(os.environ)
+# python-decouple reads OS environment variables first, falling back to repo-root .env.
+_config = build_decouple_config(REPO_ROOT / ".env")
+_runtime = load_runtime_config(_config)
 
 SECRET_KEY: str = _runtime["SECRET_KEY"]
 DEBUG: bool = _runtime["DEBUG"]

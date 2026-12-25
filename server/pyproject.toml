@@ -9,10 +9,11 @@ description = "Hodi Django API, dashboard, and Celery tasks"
 requires-python = ">=3.12,<3.14"
 dependencies = [
     "celery>=5.4,<6.0",
+    "dj-database-url>=2.3,<4.0",
     "django>=5.2,<6.0",
-    "django-environ>=0.12,<1.0",
     "djangorestframework>=3.15,<4.0",
     "psycopg[binary]>=3.2,<4.0",
+    "python-decouple>=3.8,<4.0",
     "redis>=5.2,<6.0",
 ]
 
