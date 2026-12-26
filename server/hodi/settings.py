@@ -1,32 +1,34 @@
-"""Django settings for Hodi."""
+"""
+Django settings for Hodi project.
+
+For more information on this file, see
+https://docs.djangoproject.com/en/5.2/topics/settings/
+
+For the full list of settings and their values, see
+https://docs.djangoproject.com/en/5.2/ref/settings/
+"""
 
 from pathlib import Path
 
-from hodi.config import build_decouple_config, load_runtime_config
+from decouple import Csv, config
 
-# server/hodi/settings.py -> BASE_DIR is server/, REPO_ROOT is hodi/
+# Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
-REPO_ROOT = BASE_DIR.parent
 
-# python-decouple reads OS environment variables first, falling back to repo-root .env.
-_config = build_decouple_config(REPO_ROOT / ".env")
-_runtime = load_runtime_config(_config)
 
-SECRET_KEY: str = _runtime["SECRET_KEY"]
-DEBUG: bool = _runtime["DEBUG"]
-ALLOWED_HOSTS: list[str] = _runtime["ALLOWED_HOSTS"]
-DATABASES: dict = _runtime["DATABASES"]
-CELERY_BROKER_URL: str = _runtime["CELERY_BROKER_URL"]
+# Quick-start development settings - unsuitable for production
+# See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
-SECURE_SSL_REDIRECT: bool = _runtime["SECURE_SSL_REDIRECT"]
-SESSION_COOKIE_SECURE: bool = _runtime["SESSION_COOKIE_SECURE"]
-CSRF_COOKIE_SECURE: bool = _runtime["CSRF_COOKIE_SECURE"]
-SECURE_HSTS_SECONDS: int = _runtime["SECURE_HSTS_SECONDS"]
-SECURE_HSTS_INCLUDE_SUBDOMAINS: bool = _runtime["SECURE_HSTS_INCLUDE_SUBDOMAINS"]
-SECURE_HSTS_PRELOAD: bool = _runtime["SECURE_HSTS_PRELOAD"]
-SECURE_PROXY_SSL_HEADER = _runtime["SECURE_PROXY_SSL_HEADER"]
-SECURE_CONTENT_TYPE_NOSNIFF: bool = _runtime["SECURE_CONTENT_TYPE_NOSNIFF"]
-X_FRAME_OPTIONS: str = _runtime["X_FRAME_OPTIONS"]
+# SECURITY WARNING: keep the secret key used in production secret!
+SECRET_KEY = config("SECRET_KEY")
+
+# SECURITY WARNING: don't run with debug turned on in production!
+DEBUG = config("DEBUG", default=False, cast=bool)
+
+ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="127.0.0.1,localhost", cast=Csv())
+
+
+# Application definition
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -68,23 +70,86 @@ TEMPLATES = [
 WSGI_APPLICATION = "hodi.wsgi.application"
 ASGI_APPLICATION = "hodi.asgi.application"
 
+
+# Database
+# https://docs.djangoproject.com/en/5.2/ref/settings/#databases
+
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": config("DB_NAME", default="hodi"),
+        "USER": config("DB_USER", default="hodi"),
+        "PASSWORD": config("DB_PASSWORD"),
+        "HOST": config("DB_HOST", default="localhost"),
+        "PORT": config("DB_PORT", default=5432, cast=int),
+    }
+}
+
+
+# Password validation
+# https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators
+
 AUTH_PASSWORD_VALIDATORS = [
-    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
-    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
-    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+    {
+        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
+    },
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+    },
+    {
+        "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
+    },
+    {
+        "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
+    },
 ]
 
+
+# Internationalization
+# https://docs.djangoproject.com/en/5.2/topics/i18n/
+
 LANGUAGE_CODE = "en-us"
+
 TIME_ZONE = "UTC"
+
 USE_I18N = True
+
 USE_TZ = True
 
+
+# Static files (CSS, JavaScript, Images)
+# https://docs.djangoproject.com/en/5.2/howto/static-files/
+
 STATIC_URL = "static/"
+
+# Default primary key field type
+# https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# Global request size cap (128 KB) as defense-in-depth for API payloads.
-DATA_UPLOAD_MAX_MEMORY_SIZE = 131_072
+
+# Security & input limits
+
+DATA_UPLOAD_MAX_MEMORY_SIZE = 131_072  # 128 KB global request body cap
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "DENY"
+
+if not DEBUG:
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+else:
+    SECURE_SSL_REDIRECT = False
+    SESSION_COOKIE_SECURE = False
+    CSRF_COOKIE_SECURE = False
+    SECURE_HSTS_SECONDS = 0
+
+
+# Django REST Framework
 
 REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": [
@@ -98,3 +163,8 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticated",
     ],
 }
+
+
+# Celery / Redis
+
+CELERY_BROKER_URL = config("CELERY_BROKER_URL", default="redis://localhost:6379/0")
