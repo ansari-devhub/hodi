@@ -86,7 +86,7 @@ class TestRuntimeConfig:
                 {
                     "DJANGO_DEBUG": "true",
                     "DJANGO_SECRET_KEY": "dev-secret",
-                    "DATABASE_URL": "postgres://hodi:hodi@localhost:5433/hodi",
+                    "DATABASE_URL": "postgres://hodi:hodi@localhost:5432/hodi",
                 },
             )
         )
@@ -108,7 +108,7 @@ class TestRuntimeConfig:
                 [
                     "DJANGO_DEBUG=true",
                     "DJANGO_SECRET_KEY=secret-from-dotenv",
-                    "DATABASE_URL=postgres://hodi:hodi@localhost:5433/hodi",
+                    "DATABASE_URL=postgres://hodi:hodi@localhost:5432/hodi",
                 ]
             ),
             encoding="utf-8",
