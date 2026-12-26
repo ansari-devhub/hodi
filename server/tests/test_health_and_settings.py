@@ -21,6 +21,9 @@ ENV_KEYS = (
     "DB_HOST",
     "DB_PORT",
     "CELERY_BROKER_URL",
+    "ALERT_BACKEND",
+    "EMAIL_HOST_USER",
+    "EMAIL_HOST_PASSWORD",
 )
 
 BASE_ENV = {

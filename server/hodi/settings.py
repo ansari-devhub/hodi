@@ -169,3 +169,35 @@ REST_FRAMEWORK = {
 # Celery / Redis
 
 CELERY_BROKER_URL = config("CELERY_BROKER_URL", default="redis://localhost:6379/0")
+CELERY_TASK_SERIALIZER = "json"
+CELERY_ACCEPT_CONTENT = ["json"]
+CELERY_RESULT_SERIALIZER = "json"
+CELERY_TASK_ACKS_LATE = True
+CELERY_TASK_ALWAYS_EAGER = config("CELERY_TASK_ALWAYS_EAGER", default=False, cast=bool)
+
+
+# Presence thresholds (AGENT_SILENT_AFTER_SECONDS must be < DEVICE_OFFLINE_AFTER_SECONDS)
+
+DEVICE_OFFLINE_AFTER_SECONDS = config("DEVICE_OFFLINE_AFTER_SECONDS", default=300, cast=int)
+AGENT_SILENT_AFTER_SECONDS = config("AGENT_SILENT_AFTER_SECONDS", default=180, cast=int)
+
+
+# Alert delivery (ALERT_BACKEND: "log", "webhook", or "email")
+
+ALERT_BACKEND = config("ALERT_BACKEND", default="log")
+ALERT_WEBHOOK_URL = config("ALERT_WEBHOOK_URL", default="")
+ALERT_WEBHOOK_TIMEOUT_SECONDS = config("ALERT_WEBHOOK_TIMEOUT_SECONDS", default=5.0, cast=float)
+ALERT_EMAIL_TO = config("ALERT_EMAIL_TO", default="", cast=Csv())
+
+EMAIL_BACKEND = config(
+    "EMAIL_BACKEND",
+    default="django.core.mail.backends.smtp.EmailBackend",
+)
+EMAIL_HOST = config("EMAIL_HOST", default="localhost")
+EMAIL_PORT = config("EMAIL_PORT", default=587, cast=int)
+EMAIL_USE_TLS = config("EMAIL_USE_TLS", default=True, cast=bool)
+EMAIL_HOST_USER = config("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = (
+    config("EMAIL_HOST_PASSWORD") if (ALERT_BACKEND == "email" and EMAIL_HOST_USER) else ""
+)
+DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="hodi@localhost")

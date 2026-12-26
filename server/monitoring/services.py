@@ -11,6 +11,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from monitoring.models import Agent, Alert, Device, Scan
+from monitoring.tasks import enqueue_alert_delivery
 
 
 @dataclass(frozen=True)
@@ -154,6 +155,8 @@ def ingest_scan(
                 for device in created_devices
             ]
         )
+        for alert in created_alerts:
+            transaction.on_commit(lambda aid=alert.id: enqueue_alert_delivery(aid))
 
     return ScanIngestionResult(
         scan_id=scan_id,

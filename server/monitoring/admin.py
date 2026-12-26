@@ -86,9 +86,19 @@ class AlertAdmin(admin.ModelAdmin):
         "agent",
         "alert_type",
         "delivery_status",
+        "delivered_at",
         "acknowledged_at",
         "created_at",
     )
     list_filter = ("agent", "alert_type", "delivery_status")
     search_fields = ("device__mac", "device__label")
-    readonly_fields = ("id", "agent", "device", "alert_type", "triggered_by_scan", "created_at")
+    readonly_fields = (
+        "id",
+        "agent",
+        "device",
+        "alert_type",
+        "triggered_by_scan",
+        "delivered_at",
+        "last_error",
+        "created_at",
+    )
