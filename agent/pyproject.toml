@@ -11,5 +11,8 @@ dependencies = [
     "httpx>=0.28,<1.0",
 ]
 
+[project.scripts]
+hodi-agent = "hodi_agent.cli:main"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/hodi_agent"]

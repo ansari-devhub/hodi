@@ -20,9 +20,9 @@ dev = [
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "hodi.settings"
-pythonpath = ["server"]
-testpaths = ["server/tests"]
-addopts = "-q"
+pythonpath = ["server", "agent/src"]
+testpaths = ["server/tests", "agent/tests"]
+addopts = "-q --import-mode=importlib"
 
 [tool.ruff]
 target-version = "py313"
