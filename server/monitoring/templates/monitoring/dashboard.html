@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+
+{% block title %}Network Overview — Hodi{% endblock %}
+
+{% block content %}
+{% if has_silent_agent %}
+  <div class="notice-warn" role="status">
+    <span class="notice-dot" aria-hidden="true"></span>
+    <div>
+      One or more scanning agents are silent or have not reported yet. Devices reported by silent
+      agents are shown as <strong>unknown</strong> rather than offline until scanning resumes.
+    </div>
+  </div>
+{% endif %}
+
+<section class="kpi-strip" aria-label="Network summary">
+  <div class="kpi-cell">
+    <div class="kpi-label">Agents</div>
+    <div class="kpi-value">{{ summary.online_agents }} / {{ summary.online_agents|add:summary.silent_agents }}</div>
+    <div class="kpi-sub">{{ summary.silent_agents }} silent or unseen</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Unknown Devices</div>
+    <div class="kpi-value {% if summary.unknown_devices > 0 %}is-alert{% endif %}">{{ summary.unknown_devices }}</div>
+    <div class="kpi-sub">Joined after baseline</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Pending Review</div>
+    <div class="kpi-value {% if summary.pending_review > 0 %}is-warn{% endif %}">{{ summary.pending_review }}</div>
+    <div class="kpi-sub">Baseline devices to confirm</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Open Alerts</div>
+    <div class="kpi-value {% if summary.unacknowledged_alerts > 0 %}is-alert{% endif %}">{{ summary.unacknowledged_alerts }}</div>
+    <div class="kpi-sub">Awaiting acknowledgement</div>
+  </div>
+</section>
+
+<div class="deck">
+  <section class="panel">
+    <div class="panel-head">
+      <h2 class="panel-title">Watch Agents</h2>
+      <span class="panel-meta">{{ agent_rows|length }} registered</span>
+    </div>
+    {% if agent_rows %}
+      {% for row in agent_rows %}
+        <div class="agent-item">
+          <div>
+            <div style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
+              <a class="agent-name" href="?agent={{ row.agent.id }}{% if selected_trust %}&amp;trust={{ selected_trust }}{% endif %}">
+                {{ row.agent.name }}
+              </a>
+              <span class="badge badge-{{ row.status }}">{{ row.status }}</span>
+            </div>
+            <div class="sub-line">
+              Last report: {{ row.agent.last_received_at|date:"Y-m-d H:i:s"|default:"Never" }} UTC
+              &middot;
+              {% if row.agent.baseline_completed_at %}
+                Baseline set {{ row.agent.baseline_completed_at|date:"M j, H:i" }}
+              {% else %}
+                Waiting for first non-empty scan
+              {% endif %}
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 0.6rem;">
+            <span class="panel-meta">{{ row.device_count }} devices</span>
+            {% if row.pending_review_count > 0 %}
+              <form method="post" action="{% url 'agent-approve-baseline' row.agent.id %}">
+                {% csrf_token %}
+                <button type="submit">Approve baseline ({{ row.pending_review_count }})</button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="panel-empty">
+        No agents registered yet. Provision one with
+        <span class="mono">uv run python server/manage.py create_agent &lt;name&gt;</span>.
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2 class="panel-title">Alerts</h2>
+      <span class="panel-meta">{{ summary.unacknowledged_alerts }} open</span>
+    </div>
+    {% if alerts %}
+      <div class="alert-list">
+        {% for alert in alerts %}
+          <div class="alert-row {% if not alert.acknowledged_at %}is-open{% endif %}">
+            <div>
+              <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                <span class="mono" style="font-weight: 600;">{{ alert.device.mac }}</span>
+                {% if alert.device.label %}
+                  <span>{{ alert.device.label }}</span>
+                {% endif %}
+                <span class="badge badge-{{ alert.delivery_status }}">{{ alert.delivery_status }}</span>
+              </div>
+              <div class="sub-line">
+                <span class="mono">{{ alert.device.last_ip }}</span>
+                &middot; {{ alert.agent.name }}
+                &middot; {{ alert.created_at|date:"Y-m-d H:i:s" }} UTC
+                {% if alert.acknowledged_at %}
+                  &middot; Ack {{ alert.acknowledged_at|date:"M j, H:i" }}
+                {% endif %}
+              </div>
+              {% if alert.last_error %}
+                <div class="alert-error">{{ alert.last_error }}</div>
+              {% endif %}
+            </div>
+            <div class="alert-actions">
+              {% if not alert.acknowledged_at %}
+                <form method="post" action="{% url 'alert-acknowledge' alert.id %}">
+                  {% csrf_token %}
+                  <button type="submit">Acknowledge</button>
+                </form>
+              {% endif %}
+              {% if alert.delivery_status != "sent" %}
+                <form method="post" action="{% url 'alert-retry' alert.id %}">
+                  {% csrf_token %}
+                  <button type="submit" class="ghost">Retry</button>
+                </form>
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="panel-empty">All quiet — no unknown-device alerts recorded.</div>
+    {% endif %}
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+      <h2 class="panel-title">Device Registry</h2>
+      <span class="panel-meta">{{ device_rows|length }} shown</span>
+      {% if selected_agent_id %}
+        <a class="filter-chip" href="{% url 'dashboard' %}{% if selected_trust %}?trust={{ selected_trust }}{% endif %}">
+          Agent filter active &times;
+        </a>
+      {% endif %}
+    </div>
+    <nav class="seg-bar" aria-label="Filter devices by trust status">
+      <a href="{% url 'dashboard' %}{% if selected_agent_id %}?agent={{ selected_agent_id }}{% endif %}"
+         class="{% if not selected_trust %}active{% endif %}">All</a>
+      {% for value, label in trust_choices %}
+        <a href="?trust={{ value }}{% if selected_agent_id %}&amp;agent={{ selected_agent_id }}{% endif %}"
+           class="{% if selected_trust == value %}active{% endif %}">{{ label }}</a>
+      {% endfor %}
+    </nav>
+  </div>
+
+  {% if device_rows %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Presence</th>
+            <th>Device</th>
+            <th>Agent</th>
+            <th>Trust</th>
+            <th>Activity (UTC)</th>
+            <th>Review</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in device_rows %}
+            <tr>
+              <td><span class="badge badge-{{ row.presence }}">{{ row.presence }}</span></td>
+              <td>
+                <div class="mono" style="font-weight: 500;">{{ row.device.mac }}</div>
+                <div class="sub-line mono">{{ row.device.last_ip }}</div>
+              </td>
+              <td>{{ row.device.agent.name }}</td>
+              <td>
+                <span class="badge badge-{{ row.device.trust_status }}">
+                  {{ row.device.get_trust_status_display }}
+                </span>
+              </td>
+              <td>
+                <div>{{ row.device.last_seen_at|date:"Y-m-d H:i:s" }}</div>
+                <div class="sub-line">First {{ row.device.first_seen_at|date:"M j, H:i" }}</div>
+              </td>
+              <td>
+                <form method="post" action="{% url 'device-review' row.device.id %}" class="review-form">
+                  {% csrf_token %}
+                  <input type="text" name="label" value="{{ row.device.label }}" maxlength="100" placeholder="Add label">
+                  <select name="trust_status" aria-label="Trust status for {{ row.device.mac }}">
+                    {% for value, label in trust_choices %}
+                      <option value="{{ value }}" {% if row.device.trust_status == value %}selected{% endif %}>
+                        {{ label }}
+                      </option>
+                    {% endfor %}
+                  </select>
+                  <button type="submit" class="ghost">Save</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="panel-empty">No devices match this filter.</div>
+  {% endif %}
+</section>
+{% endblock %}

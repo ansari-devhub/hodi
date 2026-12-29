@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}Sign in — Hodi{% endblock %}
+
+{% block chrome %}
+<div class="auth-page">
+  <div class="auth-card">
+    <div class="auth-mark">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="12" cy="12" r="9.5" stroke="#18181b" stroke-width="1.6"/>
+        <circle cx="12" cy="12" r="5" stroke="#18181b" stroke-width="1.6"/>
+        <circle cx="12" cy="12" r="1.75" fill="#18181b"/>
+      </svg>
+      <span style="font-weight: 600; letter-spacing: -0.02em; font-size: 1rem;">Hodi</span>
+    </div>
+
+    <h1 class="auth-title">Sign in</h1>
+    <p class="auth-subtitle">Monitor devices joining your home Wi-Fi network.</p>
+
+    {% if form.errors %}
+      <div class="auth-error">Invalid username or password. Please try again.</div>
+    {% endif %}
+
+    <form method="post" action="{% url 'login' %}">
+      {% csrf_token %}
+      {% if next %}
+        <input type="hidden" name="next" value="{{ next }}">
+      {% endif %}
+      <div class="field">
+        <label for="id_username">Username</label>
+        <input type="text" name="username" id="id_username" autocomplete="username" required autofocus>
+      </div>
+      <div class="field">
+        <label for="id_password">Password</label>
+        <input type="password" name="password" id="id_password" autocomplete="current-password" required>
+      </div>
+      <button type="submit" class="auth-submit">Continue</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
